@@ -2,8 +2,8 @@
   "features": [
     {
       "id": "F01",
-      "status": "pending",
-      "latestReport": null
+      "status": "concluida",
+      "latestReport": "docs/features/F01-base/evaluations/2026-12-16-2119.md"
     },
     {
       "id": "F02",
