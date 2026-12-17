@@ -37,6 +37,14 @@ Corpo da compra: `{ "buyerEmail": "...", "cardNumber": "..." }`.
   `status` é o do banco (`pending`, `confirmed`, `declined`, `cancelled`, `refunded`). Id
   desconhecido: 404 `{"error":"ticket_not_found"}`.
 
+## Limites conhecidos
+
+- Só o corpo com `Content-Type: application/json` (e variantes `+json`) é lido; outro tipo ou
+  nenhum, mesmo com JSON válido, é 422 `invalid_request`.
+- Percent-encoding inválido no caminho (`%E0%A4%A`) e ids com mais de 100 caracteres são
+  recusados pelo roteador do Fastify (400 e 414) antes do plugin; mudar isso exigiria opções
+  do Fastify em `src/app.ts` (F01), fora desta feature.
+
 ## Fora do escopo
 
 Nenhuma escrita fora de `src/partner/**`, `test/partner/**` e esta pasta. Sem migração.

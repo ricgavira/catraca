@@ -2,7 +2,7 @@
 
 ## Pré-requisitos de ambiente
 - Linux (ou WSL) ou macOS com Docker (Compose v2 com `--wait`), Git, Node LTS, `curl`, `xargs`
-  e `jq`. Clone limpo do commit avaliado; comandos na raiz do clone.
+  e `grep`. Clone limpo do commit avaliado; comandos na raiz do clone.
 - Porta 3000 livre; sem variáveis de ambiente; `GATEWAY_DELAY_SCALE` **não** definido
   (atrasos reais). Banco vazio: `docker compose down -v`, depois `./scripts/up.sh`.
 - Os itens rodam na ordem e dividem estado.
@@ -16,6 +16,7 @@
     --data-urlencode 'venue=Bar do Zé' -d capacity=$1 --data-urlencode 'price=100,00' \
     $WEB/organizador/eventos/novo | tr -d '\r' | sed -n 's#^[Ll]ocation: /organizador/eventos/##p'; }
   mk() { id=$(newev $1); curl -s -o /dev/null -b a.jar -X POST $WEB/organizador/eventos/$id/publicar; echo $id; }
+  one() { curl -s -H "X-Api-Key: $KEY" $API/api/partner/events | grep -o "{[^{}]*$1[^{}]*}"; }
   api() { curl -s -w ' %{http_code}\n' -H "X-Api-Key: $KEY" "$@"; }
   post() { curl -s -w ' %{http_code}\n' -X POST "$API/api/partner/events/$1/purchases" \
     -H "X-Api-Key: $KEY" -H "Content-Type: application/json" -d "$2"; }
@@ -35,27 +36,26 @@
    imprime `{"error":"unauthorized"} 401`; o mesmo com `-H 'Content-Type: text/plain' -d lixo`
    e com chave errada. Com a chave certa, a mesma requisição vira `422` (item 7).
 3. **Listagem só com publicados (F04-AC1, F04-AC4, X-3).** `DR=$(newev 2)` (rascunho):
-   `curl -s -H "X-Api-Key: $KEY" $API/api/partner/events | jq -c ".[]|select(.id==\"$DR\")"`
-   não imprime nada. `E=$(mk 2)`: o mesmo filtro com `$E` imprime um objeto com exatamente as
+   `one $DR` não imprime nada. `E=$(mk 2)`: `one $E` imprime um objeto com exatamente as
    chaves `id,name,startsAt,priceCents,availableSeats`, `priceCents` 10000, `availableSeats` 2 e
    `startsAt` `2030-01-15T20:00:00-03:00`; `api $API/api/partner/events` termina em ` 200`. Nome,
    data e preço batem com o que `curl -s $WEB/` mostra para o evento (`15/01/2030 20:00`,
    `R$ 100,00`, 2 vagas), conferindo X-3.
 4. **Compra válida (F04-AC1, X-4).** `buy $E 4000000000000004` imprime
    `{"ticketId":"tkt_...","code":"XXXXXXXX","status":"pending"} 202`, com `code` de 8
-   caracteres A-Z0-9. Guarde `T` com o `ticketId`.
+   caracteres A-Z0-9. Guarde `T` com o `ticketId` (sem `jq`: `T=<ticketId impresso>`).
    `$PSQL "select status, buyer_user_id is null, price_cents, gateway_outcome from tickets where id='$T'"`
    imprime `pending|t|10000|declined`. A listagem mostra `availableSeats` 1 para `$E` (a compra
-   ocupa vaga).
+   ocupa vaga): `one $E` mostra `"availableSeats":1`.
 5. **Consulta e gateway (F04-AC1, X-4).** `api $API/api/partner/tickets/$T` imprime
    `{"ticketId":"$T","code":"...","eventId":"$E","status":"pending","checkedIn":false} 200`, com
    exatamente essas 5 chaves. Aos 45 s da compra do item 4 a mesma consulta mostra
-   `"status":"declined"` e a listagem volta a `availableSeats` 2. Uma compra com
-   `4000000000000001` confirma em até 5 s: a consulta mostra `"confirmed"`.
-6. **Consulta de ingresso da vitrine (X-4).** Com
-   `curl -s -b p.jar -d card=4000000000000001 $WEB/eventos/$E/comprar` e
-   `VT=$($PSQL "select id from tickets where event_id='$E' and buyer_user_id is not null limit 1")`,
-   `api $API/api/partner/tickets/$VT` responde `200` com `eventId` igual a `$E` e o `code` que
+   `"status":"declined"` e `one $E` volta a `"availableSeats":2` (a recusa libera a vaga).
+   Uma compra com `4000000000000001` confirma em até 5 s: a consulta mostra `"confirmed"`.
+6. **Consulta de ingresso da vitrine (X-4).** Com `E6=$(mk 2)`,
+   `curl -s -b p.jar -d card=4000000000000001 $WEB/eventos/$E6/comprar` e
+   `VT=$($PSQL "select id from tickets where event_id='$E6' and buyer_user_id is not null limit 1")`,
+   `api $API/api/partner/tickets/$VT` responde `200` com `eventId` igual a `$E6` e o `code` que
    `/meus-ingressos` mostra. `checkedIn` é `false`; depois de
    `$PSQL "update tickets set checked_in_at=now() where id='$VT'"` passa a `true`.
 7. **Corpo inválido: 422 (F04-AC3).** Com `E2=$(mk 5)`, cada requisição abaixo (chave certa)
