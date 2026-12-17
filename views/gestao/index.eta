@@ -1,0 +1,24 @@
+<% layout('/layout') %>
+<h1><%= it.event.name %></h1>
+<p>Estado: <strong><%= it.event.state %></strong></p>
+<% if (it.publishable) { %>
+<form method="post" action="/organizador/eventos/<%= it.event.id %>/publicar">
+  <button type="submit">Publicar</button>
+</form>
+<% } %>
+<% if (it.editable) { %>
+<h2>Editar</h2>
+<%~ include('/eventos/_form', { action: '/organizador/eventos/' + it.event.id + '/editar', submitLabel: 'Salvar alterações', values: it.values, errors: it.errors }) %>
+<% } else if (it.errors.length > 0) { %>
+<ul role="alert">
+<% for (const message of it.errors) { %>
+  <li><%= message %></li>
+<% } %>
+</ul>
+<% } %>
+<% for (const s of it.sections) { %>
+<section data-section="<%= s.id %>">
+<%~ s.html %>
+</section>
+<% } %>
+<p><a href="/organizador">Voltar</a></p>
