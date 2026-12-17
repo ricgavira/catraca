@@ -82,7 +82,8 @@
     `pending` nem `confirmed` (só `cancelled` e `declined`; a soma é 40) e
     `select count(*) from tickets where event_id='$ID' and status in ('pending','confirmed')`
     imprime `0`. Se o processador perder um deadlock, ele é registrado no log e repetido no tick
-    seguinte (500 ms); isso é aceitável e não é critério, mas o cancelamento nunca falha.13. **Gates.** `./scripts/gates.sh` termina com código 0 e lista os testes de `test/cancel/`
+    seguinte (500 ms); isso é aceitável e não é critério, mas o cancelamento nunca falha.
+13. **Gates.** `./scripts/gates.sh` termina com código 0 e lista os testes de `test/cancel/`
     (estorno e cancelamento, rascunho, gateway vencido depois, concorrência com `settleDueTickets`,
     efeitos ponta a ponta, rota e seção).
 14. **Encerrar.** `./scripts/down.sh`; `docker ps` sem containers do projeto.
