@@ -17,7 +17,7 @@ const isRetryable = (err: unknown): boolean =>
  *
  * O processador do gateway (`settleDueTickets`) atualiza muitos ingressos em uma instrução; para
  * não cruzar a ordem de travamento com ele, as linhas dos ingressos do evento são travadas em
- * ordem de `id` antes de qualquer UPDATE, e a transação é repetida (até 3 vezes) se o Postgres
+ * ordem de `id` antes de qualquer UPDATE, e a transação é repetida (até 3 vezes, com espera de 10 a 50 ms) se o Postgres
  * abortá-la por deadlock ou falha de serialização. Depois disso `settleDueTickets` só vê ingressos
  * que não são mais `pending`, então uma resposta tardia do gateway não muda nada.
  */
@@ -52,6 +52,8 @@ export async function cancelEvent(
       });
     } catch (err) {
       if (attempt >= MAX_ATTEMPTS || !isRetryable(err)) throw err;
+      // Jitter de 10 a 50 ms, para os dois lados do deadlock não repetirem em sincronia.
+      await new Promise((r) => setTimeout(r, 10 + Math.random() * 40));
     }
   }
 }
