@@ -64,7 +64,7 @@ async function buy(eventId: string, card: string, session = buyer) {
   return post(`/eventos/${eventId}/comprar`, { card }, session);
 }
 const statuses = async (eventId: string): Promise<string[]> =>
-  (await pool.query('SELECT status FROM tickets WHERE event_id = $1 ORDER BY created_at, id', [eventId])).rows.map(
+  (await pool.query('SELECT status FROM tickets WHERE event_id = $1 ORDER BY status', [eventId])).rows.map(
     (r) => r.status,
   );
 const cancel = (id: string, session?: string, fields: Record<string, string> = { confirm: 'sim' }) =>
@@ -191,7 +191,7 @@ describe('evento cancelado de ponta a ponta', () => {
 
     await cancel(id, orgA);
 
-    expect(await statuses(id)).toEqual(['refunded', 'cancelled']);
+    expect(await statuses(id)).toEqual(['cancelled', 'refunded']);
     const mine = await get('/meus-ingressos', buyer);
     expect(mine.body).toContain('estornado');
     expect(mine.body).toContain('cancelado');

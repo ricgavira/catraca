@@ -73,11 +73,16 @@
     aparece na vitrine (item 8) e a página de gestão mostra o estado `Cancelado`.
 11. **Outro evento não é afetado (X-8).** Compre `0001` em um segundo evento ativo
     (`mk 2`) antes de cancelar o do item 6: seus ingressos seguem `confirmed` depois.
-12. **Concorrência com o processador (Review Focus 3).** Com `ID=$(mk 40)`, 40 compras `0004`
-    (em laço), cancele aos 25 s e espere 45 s: nenhum ingresso `pending` ou `confirmed` no
-    evento (`select count(*) from tickets where event_id='$ID' and status in ('pending','confirmed')`
-    imprime `0`) e `docker compose logs app` não contém `deadlock`.
-13. **Gates.** `./scripts/gates.sh` termina com código 0 e lista os testes de `test/cancel/`
+12. **Concorrência com o processador (Review Focus 3).** Com `ID=$(mk 40)`, faça 40 compras
+    `0004` em laço (recusadas pelo gateway entre 31 e 39 s) e cancele com `cancel $ID` enquanto o
+    processador do gateway ainda trabalha (algumas já recusadas, outras ainda pendentes). A
+    requisição de cancelamento responde `302` (nenhum erro de cancelamento, nunca `500`) e, 45 s
+    depois, só há estados finais:
+    `$PSQL "select status, count(*) from tickets where event_id='$ID' group by 1"` não lista
+    `pending` nem `confirmed` (só `cancelled` e `declined`; a soma é 40) e
+    `select count(*) from tickets where event_id='$ID' and status in ('pending','confirmed')`
+    imprime `0`. Se o processador perder um deadlock, ele é registrado no log e repetido no tick
+    seguinte (500 ms); isso é aceitável e não é critério, mas o cancelamento nunca falha.13. **Gates.** `./scripts/gates.sh` termina com código 0 e lista os testes de `test/cancel/`
     (estorno e cancelamento, rascunho, gateway vencido depois, concorrência com `settleDueTickets`,
     efeitos ponta a ponta, rota e seção).
 14. **Encerrar.** `./scripts/down.sh`; `docker ps` sem containers do projeto.

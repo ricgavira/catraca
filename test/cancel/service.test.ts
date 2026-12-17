@@ -40,16 +40,16 @@ async function addTickets(
   eventId: string,
   count: number,
   status: string,
-  opts: { outcome?: string; dueInMs?: number } = {},
+  opts: { outcome?: string; dueInMs?: number; staggerMs?: number } = {},
 ): Promise<void> {
   const base = seq;
   seq += count;
   await pool.query(
     `INSERT INTO tickets (id, code, event_id, buyer_email, price_cents, status, gateway_outcome, gateway_due_at)
      SELECT 'tkt_' || (${base} + g), upper(lpad(to_hex(${base} + g), 8, '0')), $1, 'a@b.co', 10000, $2, $3,
-            $4::timestamptz + ($5 || ' milliseconds')::interval
+            $4::timestamptz + (($5::int + g * $7::int) || ' milliseconds')::interval
        FROM generate_series(1, $6) g`,
-    [eventId, status, opts.outcome ?? 'approved', NOW, String(opts.dueInMs ?? 3000), count],
+    [eventId, status, opts.outcome ?? 'approved', NOW, opts.dueInMs ?? 3000, count, opts.staggerMs ?? 0],
   );
 }
 
@@ -149,100 +149,176 @@ describe('cancelEvent', () => {
   });
 });
 
-describe('cancelamento concorrente com settleDueTickets', () => {
-  it('não deixa confirmed nem pending, sem erro (centenas de pendentes vencidos)', async () => {
-    const rounds = 8;
-    for (let round = 0; round < rounds; round++) {
-      const target = await newEvent({ capacity: 1000 });
-      const bystander = await newEvent({ capacity: 1000 });
-      await addTickets(target, 300, 'pending', { dueInMs: -1000 });
-      await addTickets(target, 100, 'confirmed');
-      await addTickets(bystander, 300, 'pending', { dueInMs: -1000 });
-      const later = new Date(NOW.getTime() + 60000);
+/** Pool que falha as primeiras `failures` travas de ingressos com `code` e conta as tentativas. */
+function flakyPool(failures: number, code: string) {
+  let left = failures;
+  let attempts = 0;
+  const wrapped = {
+    connect: async () => {
+      const client = await pool.connect();
+      return new Proxy(client, {
+        get(target, prop) {
+          if (prop === 'query') {
+            return (sql: unknown, ...rest: unknown[]) => {
+              if (typeof sql === 'string' && /FOR UPDATE/.test(sql) && /tickets/.test(sql)) {
+                attempts++;
+                if (left > 0) {
+                  left--;
+                  return Promise.reject(Object.assign(new Error('simulado'), { code }));
+                }
+              }
+              return (target.query as (...a: unknown[]) => unknown)(sql, ...rest);
+            };
+          }
+          const value = Reflect.get(target, prop) as unknown;
+          return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+        },
+      }) as PoolClient;
+    },
+  } as unknown as Pool;
+  return { pool: wrapped, attempts: () => attempts };
+}
 
-      let stop = false;
-      const settler = async () => {
-        while (!stop) {
-          await settleDueTickets(pool, later);
-          await new Promise((r) => setImmediate(r));
-        }
-      };
-      // Um só processador, como em produção (`every` não sobrepõe execuções).
-      const settlers = [settler()];
-      await new Promise((r) => setTimeout(r, round % 3)); // desloca o ponto de encontro
-      const result = await cancelEvent(pool, organizer, target, later);
-      stop = true;
-      await Promise.all(settlers);
+/** Pool que só conta quantas vezes o cancelamento tentou travar os ingressos. */
+const countingPool = () => flakyPool(0, '');
 
-      expect(result).toBe('ok');
-      const counts = await statusCounts(target);
-      expect(counts.confirmed ?? 0).toBe(0);
-      expect(counts.pending ?? 0).toBe(0);
-      expect((counts.refunded ?? 0) + (counts.cancelled ?? 0) + (counts.declined ?? 0)).toBe(400);
-      expect(counts.refunded).toBeGreaterThanOrEqual(100);
-      // O outro evento segue o fluxo normal.
-      expect((await statusCounts(bystander)).pending ?? 0).toBe(0);
-    }
-  }, 60000);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-  it('repete a transação até 3 vezes em deadlock (40P01) ou 40001 e depois desiste', async () => {
+describe('retry em deadlock (simulado)', () => {
+  it('repete a transação até 3 vezes em 40P01 ou 40001 e depois desiste, devolvendo as conexões', async () => {
     const id = await newEvent();
     await addTickets(id, 5, 'pending');
-
-    const flaky = (failures: number, code: string) => {
-      let left = failures;
-      let attempts = 0;
-      const proxy = {
-        attempts: () => attempts,
-        pool: {
-          connect: async () => {
-            const client = await pool.connect();
-            return new Proxy(client, {
-              get(target, prop) {
-                if (prop === 'query') {
-                  return (sql: unknown, ...rest: unknown[]) => {
-                    if (typeof sql === 'string' && /FOR UPDATE/.test(sql) && /tickets/.test(sql)) {
-                      attempts++;
-                      if (left > 0) {
-                        left--;
-                        return Promise.reject(Object.assign(new Error('simulado'), { code }));
-                      }
-                    }
-                    return (target.query as (...a: unknown[]) => unknown)(sql, ...rest);
-                  };
-                }
-                const value = Reflect.get(target, prop) as unknown;
-                return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
-              },
-            }) as PoolClient;
-          },
-        } as unknown as Pool,
-      };
-      return proxy;
-    };
-
-    const twice = flaky(2, '40P01');
+    const twice = flakyPool(2, '40P01');
     expect(await cancelEvent(twice.pool, organizer, id, NOW)).toBe('ok');
     expect(twice.attempts()).toBe(3);
     expect(await statusCounts(id)).toEqual({ cancelled: 5 });
 
     const id2 = await newEvent();
     await addTickets(id2, 2, 'pending');
-    const serial = flaky(1, '40001');
-    expect(await cancelEvent(serial.pool, organizer, id2, NOW)).toBe('ok');
+    expect(await cancelEvent(flakyPool(1, '40001').pool, organizer, id2, NOW)).toBe('ok');
 
     const id3 = await newEvent();
     await addTickets(id3, 2, 'pending');
-    const always = flaky(99, '40P01');
+    const always = flakyPool(99, '40P01');
     await expect(cancelEvent(always.pool, organizer, id3, NOW)).rejects.toMatchObject({ code: '40P01' });
     expect(always.attempts()).toBe(3);
     expect(await cancelledAt(id3)).toBeNull();
     expect(await statusCounts(id3)).toEqual({ pending: 2 });
+    expect(pool.idleCount).toBe(pool.totalCount); // nenhuma conexão ficou presa
 
-    const other = flaky(1, '23505');
     const id4 = await newEvent();
     await addTickets(id4, 1, 'pending');
+    const other = flakyPool(1, '23505');
     await expect(cancelEvent(other.pool, organizer, id4, NOW)).rejects.toMatchObject({ code: '23505' });
     expect(other.attempts()).toBe(1);
+    expect(pool.idleCount).toBe(pool.totalCount);
   });
+});
+
+describe('deadlock real entre o cancelamento e outra transação', () => {
+  /**
+   * A (cliente cru) trava o ingresso de maior id. O cancelamento trava os menores e bloqueia no
+   * de A; então A pede um ingresso de menor id: ciclo, Postgres aborta um dos dois (40P01).
+   * `aTimeout` faz o detector de A disparar antes (A vítima) ou depois (cancelamento vítima).
+   */
+  async function deadlockWith(aTimeout: string) {
+    const id = await newEvent();
+    await addTickets(id, 5, 'pending');
+    await addTickets(id, 2, 'confirmed');
+    const ids = (await pool.query<{ id: string }>('SELECT id FROM tickets WHERE event_id = $1 ORDER BY id', [id]))
+      .rows.map((r) => r.id);
+    const low = ids[0]!;
+    const high = ids[ids.length - 1]!;
+
+    const a = await pool.connect();
+    await a.query('BEGIN');
+    await a.query(`SET LOCAL deadlock_timeout = '${aTimeout}'`);
+    await a.query('UPDATE tickets SET status = status WHERE id = $1', [high]);
+
+    const counting = countingPool();
+    const cancelP = cancelEvent(counting.pool, organizer, id, new Date(NOW.getTime() + 1000));
+    // Espera o cancelamento bloquear na linha de A (já segurando as de menor id).
+    for (let i = 0; i < 200; i++) {
+      const { rows } = await pool.query(
+        `SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%ORDER BY id%FOR UPDATE%'`,
+      );
+      if (rows.length > 0) break;
+      await sleep(10);
+    }
+    const aErr = await a.query('UPDATE tickets SET status = status WHERE id = $1', [low]).then(
+      () => null,
+      (e: { code?: string }) => e,
+    );
+    await a.query('ROLLBACK'); // solta a linha de A, para o cancelamento (ou o seu retry) seguir
+    a.release();
+    const result = await cancelP;
+    return { id, result, aErr, attempts: counting.attempts() };
+  }
+
+  it('A vítima do deadlock: o cancelamento termina ok sem repetir', async () => {
+    const { id, result, aErr, attempts } = await deadlockWith('100ms');
+
+    expect(aErr).toMatchObject({ code: '40P01' });
+    expect(attempts).toBe(1);
+    expect(result).toBe('ok');
+    expect(await statusCounts(id)).toEqual({ cancelled: 5, refunded: 2 });
+  });
+
+  it('o cancelamento é a vítima: o retry termina ok', async () => {
+    const { id, result, aErr, attempts } = await deadlockWith('10s');
+
+    expect(aErr).toBeNull();
+    expect(attempts).toBe(2);
+    expect(result).toBe('ok');
+    expect(await statusCounts(id)).toEqual({ cancelled: 5, refunded: 2 });
+  });
+});
+
+describe('cancelamento concorrente com settleDueTickets', () => {
+  it('não deixa confirmed nem pending, e a corrida acontece de verdade', async () => {
+    const rounds = 8;
+    let racedRounds = 0;
+    for (let round = 0; round < rounds; round++) {
+      const target = await newEvent({ capacity: 1000 });
+      const bystander = await newEvent({ capacity: 1000 });
+      // Vencimentos escalonados (10 ms entre ingressos): o processador vai confirmando aos poucos.
+      await addTickets(target, 300, 'pending', { dueInMs: 0, staggerMs: 10 });
+      await addTickets(bystander, 300, 'pending', { dueInMs: 0, staggerMs: 10 });
+
+      let stop = false;
+      let iterations = 0;
+      const settleErrors: { code?: string }[] = [];
+      const settler = async () => {
+        // O "agora" avança 5 ms por iteração: o processador segue trabalhando durante o cancelamento.
+        while (!stop) {
+          try {
+            await settleDueTickets(pool, new Date(NOW.getTime() + iterations * 5));
+          } catch (err) {
+            settleErrors.push(err as { code?: string }); // como `every`: erro do tick é registrado e segue
+          }
+          iterations++;
+          await new Promise((r) => setImmediate(r));
+        }
+      };
+      const running = settler();
+      while (iterations < 20 + round * 10) await new Promise((r) => setImmediate(r));
+      const result = await cancelEvent(pool, organizer, target, new Date(NOW.getTime() + 60000));
+      stop = true;
+      await running;
+
+      expect(result).toBe('ok');
+      // Se o processador perdeu um deadlock, só pode ter sido por deadlock/serialização.
+      expect(settleErrors.filter((e) => e.code !== '40P01' && e.code !== '40001')).toEqual([]);
+      const counts = await statusCounts(target);
+      expect(counts.confirmed ?? 0).toBe(0);
+      expect(counts.pending ?? 0).toBe(0);
+      expect((counts.refunded ?? 0) + (counts.cancelled ?? 0)).toBe(300);
+      if ((counts.refunded ?? 0) > 0 && (counts.cancelled ?? 0) > 0) racedRounds++;
+      // Nada que o gateway resolveu depois do cancelamento: o outro evento só tem confirmados.
+      expect((await statusCounts(bystander)).declined ?? 0).toBe(0);
+    }
+    // Prova de que a corrida existiu: ingressos já confirmados pelo processador e outros ainda
+    // pendentes no momento do cancelamento, na mesma rodada.
+    expect(racedRounds).toBeGreaterThanOrEqual(1);
+  }, 60000);
 });
