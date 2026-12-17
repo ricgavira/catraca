@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { newId } from '../../src/db/id.js';
 import { seed } from '../../src/db/seed.js';
 import { settleDueTickets, simulateGateway } from '../../src/tickets/gateway.js';
+import { gatewayTick } from '../../src/tickets/tick.js';
 import { STATUS_LABEL } from '../../src/tickets/status.js';
 import { testPool } from '../helpers.js';
 
@@ -108,6 +109,12 @@ describe('settleDueTickets', () => {
       ['confirmed', 'declined', 'cancelled', 'refunded'].flatMap((s) => [s, s]).sort(),
     );
     expect(ids).toHaveLength(8);
+  });
+
+  it('gatewayTick, o que o servidor chama a cada 500 ms, resolve os vencidos', async () => {
+    const id = await add('pending', 'declined', at(-1));
+    await gatewayTick(pool, NOW);
+    expect(await statusOf(id)).toBe('declined');
   });
 
   it('rodar duas vezes não muda nada na segunda', async () => {
