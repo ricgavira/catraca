@@ -70,3 +70,15 @@ app.manageSections.register({
 | Como rodar e credenciais | `README.md` |
 | Código e testes | `src/`, `views/`, `test/` |
 | Harness | `scripts/`, `compose.yaml`, `compose.gates.yaml`, `Dockerfile` |
+
+## Rodar várias pilhas ao mesmo tempo (worktrees em paralelo)
+
+Cada worktree usa um nome de projeto e uma porta próprios para não colidir:
+
+```bash
+COMPOSE_PROJECT_NAME=catraca-f04 CATRACA_PORT=3104 ./scripts/up.sh
+COMPOSE_PROJECT_NAME=catraca-f04 CATRACA_PORT=3104 ./scripts/down.sh
+```
+
+O padrão (sem variáveis) continua sendo o projeto `catraca` na porta 3000, que é o que o avaliador usa.
+`gates.sh` já é isolado por processo e pode rodar em paralelo.
