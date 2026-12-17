@@ -1,3 +1,14 @@
 <% layout('/layout') %>
 <h1>Eventos</h1>
+<% if (it.events.length === 0) { %>
 <p>Nenhum evento à venda.</p>
+<% } else { %>
+<% for (const e of it.events) { %>
+<article>
+  <h2><%= e.name %></h2>
+  <p><%= e.startsAt %> · <%= e.venue %></p>
+  <p><%= e.price %></p>
+  <p><%= e.seats %></p>
+</article>
+<% } %>
+<% } %>

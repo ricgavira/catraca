@@ -10,6 +10,7 @@ import { cancelRoutes } from './cancel/routes.js';
 import { checkinRoutes } from './checkin/routes.js';
 import { dashboardRoutes } from './dashboard/routes.js';
 import { eventRoutes } from './events/routes.js';
+import { createManageSections } from './events/sections.js';
 import { partnerRoutes } from './partner/routes.js';
 import { ticketRoutes } from './tickets/routes.js';
 
@@ -42,6 +43,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   app.decorate('deps', deps);
+  // Seções da página de gestão: decorado antes dos plugins, para as features registrarem a sua.
+  app.decorate('manageSections', createManageSections());
   app.decorateReply('view', function (name: string, data: object = {}) {
     const html = eta.render(name, { ...data, user: this.request.user ?? null });
     return this.type('text/html; charset=utf-8').send(html);

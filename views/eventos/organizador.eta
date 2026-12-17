@@ -1,3 +1,24 @@
 <% layout('/layout') %>
 <h1>Área do organizador</h1>
+<p><a href="/organizador/eventos/novo">Novo evento</a></p>
+<% if (it.events.length === 0) { %>
 <p>Nenhum evento.</p>
+<% } else { %>
+<table>
+  <thead>
+    <tr><th>Evento</th><th>Início</th><th>Local</th><th>Preço</th><th>Estado</th><th>Vagas</th></tr>
+  </thead>
+  <tbody>
+<% for (const e of it.events) { %>
+    <tr>
+      <td><a href="/organizador/eventos/<%= e.id %>"><%= e.name %></a></td>
+      <td><%= e.startsAt %></td>
+      <td><%= e.venue %></td>
+      <td><%= e.price %></td>
+      <td><%= e.state %></td>
+      <td><%= e.seats %></td>
+    </tr>
+<% } %>
+  </tbody>
+</table>
+<% } %>
