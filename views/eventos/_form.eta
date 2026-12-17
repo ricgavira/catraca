@@ -1,0 +1,15 @@
+<% if (it.errors.length > 0) { %>
+<ul role="alert">
+<% for (const message of it.errors) { %>
+  <li><%= message %></li>
+<% } %>
+</ul>
+<% } %>
+<form method="post" action="<%= it.action %>">
+  <p><label>Nome <input name="name" value="<%= it.values.name %>" required></label></p>
+  <p><label>Início (horário de Brasília) <input type="datetime-local" name="startsAt" value="<%= it.values.startsAt %>" required></label></p>
+  <p><label>Local <input name="venue" value="<%= it.values.venue %>" required></label></p>
+  <p><label>Lotação <input name="capacity" inputmode="numeric" value="<%= it.values.capacity %>" required></label></p>
+  <p><label>Preço (R$) <input name="price" inputmode="decimal" placeholder="100,00" value="<%= it.values.price %>" required></label></p>
+  <button type="submit"><%= it.submitLabel %></button>
+</form>
