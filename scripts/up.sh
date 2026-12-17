@@ -7,4 +7,4 @@ if ! docker compose up -d --build --wait; then
   docker compose logs --tail=50 >&2
   exit 1
 fi
-echo "Catraca no ar em http://localhost:3000"
+echo "Catraca no ar em http://localhost:${CATRACA_PORT:-3000}"
