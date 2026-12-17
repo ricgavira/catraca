@@ -109,7 +109,7 @@ export const eventRoutes: FastifyPluginAsync = async (app) => {
       case 'not_found':
         return notFound(reply);
       case 'cancelled':
-        return renderManage(req, reply, event, { code: 409, errors: [cancelledMessage] });
+        return renderManage(req, reply, (await ownedOrNull(req)) ?? event, { code: 409, errors: [cancelledMessage] });
       case 'capacity_below_occupied':
         return renderManage(req, reply, event, {
           code: 422,
@@ -126,7 +126,8 @@ export const eventRoutes: FastifyPluginAsync = async (app) => {
     const result = await publishEvent(pool, organizerOf(req).id, event.id, app.deps.now());
     if (result === 'not_found') return notFound(reply);
     if (result === 'cancelled') {
-      return renderManage(req, reply, event, { code: 409, errors: ['Evento cancelado não pode ser publicado'] });
+      const current = (await ownedOrNull(req)) ?? event;
+      return renderManage(req, reply, current, { code: 409, errors: ['Evento cancelado não pode ser publicado'] });
     }
     return reply.redirect(`/organizador/eventos/${event.id}`);
   });

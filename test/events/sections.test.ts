@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../src/db/seed.js';
 import type { ManageContext } from '../../src/events/sections.js';
 import { testApp, testPool } from '../helpers.js';
@@ -10,17 +10,19 @@ let app: FastifyInstance;
 let orgA: string;
 let orgB: string;
 let participant: string;
-let eventId: string;
-const calls: ManageContext[] = [];
+let calls: ManageContext[];
+const eventId = 'evt_sec';
 const NOW = new Date('2026-12-16T12:00:00-03:00');
 
 async function signIn(email: string): Promise<string> {
-  const res = await app.inject({
+  const login = testApp(pool, { now: () => NOW });
+  const res = await login.inject({
     method: 'POST',
     url: '/entrar',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     payload: new URLSearchParams({ email, password: 'catraca123' }).toString(),
   });
+  await login.close();
   return res.cookies.find((c) => c.name === 'session')!.value;
 }
 const page = (session?: string, id = eventId) =>
@@ -29,18 +31,21 @@ const page = (session?: string, id = eventId) =>
 beforeAll(async () => {
   pool = await testPool();
   await seed(pool);
-  app = testApp(pool, { now: () => NOW });
   orgA = await signIn('org-a@catraca.test');
   orgB = await signIn('org-b@catraca.test');
   participant = await signIn('participante@catraca.test');
   const owner = await pool.query<{ id: string }>("SELECT id FROM users WHERE email = 'org-a@catraca.test'");
-  const ev = await pool.query<{ id: string }>(
+  await pool.query(
     `INSERT INTO events (id, organizer_id, name, starts_at, venue, capacity, price_cents)
-     VALUES ('evt_sec', $1, 'Evento das Seções', '2030-01-15T20:00:00-03:00', 'Bar', 5, 10000) RETURNING id`,
-    [owner.rows[0]!.id],
+     VALUES ($1, $2, 'Evento das Seções', '2030-01-15T20:00:00-03:00', 'Bar', 5, 10000)`,
+    [eventId, owner.rows[0]!.id],
   );
-  eventId = ev.rows[0]!.id;
+});
 
+// App novo a cada teste: o que um teste registra não vaza para os outros.
+beforeEach(() => {
+  calls = [];
+  app = testApp(pool, { now: () => NOW });
   // O que F05, F06 e F07 fazem no próprio plugin.
   app.manageSections.register({
     id: 'fake-b',
@@ -56,10 +61,8 @@ beforeAll(async () => {
     render: async (ctx) => `<p>primeira seção de ${ctx.event.name} para ${ctx.organizer.email}</p>`,
   });
 });
-afterAll(async () => {
-  await app?.close();
-  await pool?.end();
-});
+afterEach(() => app.close());
+afterAll(() => pool?.end());
 
 describe('seções da página de gestão', () => {
   it('uma seção registrada aparece na página, em ordem, dentro de <section>', async () => {
@@ -75,8 +78,6 @@ describe('seções da página de gestão', () => {
   });
 
   it('a seção recebe o evento, o organizador e a requisição', async () => {
-    calls.length = 0;
-
     await page(orgA);
 
     expect(calls).toHaveLength(1);
@@ -86,8 +87,6 @@ describe('seções da página de gestão', () => {
   });
 
   it('evento inexistente ou de outro organizador dá 404 antes de qualquer seção renderizar', async () => {
-    calls.length = 0;
-
     const other = await page(orgB);
     const missing = await page(orgA, 'nao-existe');
     const visitor = await page();

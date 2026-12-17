@@ -215,6 +215,15 @@ describe('página de gestão', () => {
     expect(published).not.toContain(`/publicar"`);
   });
 
+  it('escapa o nome do evento na página de gestão', async () => {
+    const id = await create(orgA, { name: '<script>alert(1)</script>' });
+
+    const body = (await get(`/organizador/eventos/${id}`, orgA)).body;
+
+    expect(body).not.toContain('<script>alert(1)');
+    expect(body).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+
   it('editar muda o evento e volta para a página', async () => {
     const id = await create(orgA);
 
