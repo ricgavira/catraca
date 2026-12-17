@@ -15,6 +15,8 @@ export interface PurchaseDeps {
   now(): Date;
   random(): number;
   delayScale: number;
+  /** Só para testes: gerador do código de 8 caracteres. */
+  generateCode?(): string;
 }
 
 export type PurchaseResult =
@@ -68,6 +70,7 @@ export async function purchase(
       outcome,
       dueAt,
       now,
+      generateCode: deps.generateCode ?? (() => randomString(ALPHABET, 8)),
     });
     return { ok: true, ticketId, code, status: 'pending' };
   });
@@ -82,12 +85,13 @@ interface NewTicket {
   outcome: string;
   dueAt: Date;
   now: Date;
+  generateCode(): string;
 }
 
 /** Insere o ingresso com um código novo; em colisão do código sorteia outro. */
 async function insertTicket(c: PoolClient, t: NewTicket): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt++) {
-    const code = randomString(ALPHABET, 8);
+    const code = t.generateCode();
     const res = await c.query(
       `INSERT INTO tickets
          (id, code, event_id, buyer_user_id, buyer_email, price_cents, status,

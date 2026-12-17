@@ -186,28 +186,56 @@ describe('purchase', () => {
     expect(rows[0].n).toBe(40);
   });
 
-  it('a compra espera a trava do evento antes de contar', async () => {
+  it('a compra que esperava a trava conta depois do commit de quem a segurava (sold_out)', async () => {
     const eventId = await publishedEvent(1);
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     let locked!: () => void;
     const held = new Promise<void>((r) => (locked = r));
 
-    // Outra transação segura a trava; a compra só termina depois dela.
+    // Quem segura a trava ocupa a única vaga e só então comita.
     const holder = tx(pool, async (c) => {
       await lockEvent(c, eventId);
       locked();
       await gate;
+      await c.query(
+        `INSERT INTO tickets (id, code, event_id, buyer_email, price_cents, status, gateway_outcome, gateway_due_at)
+         VALUES ('tkt_holder', 'HOLDER01', $1, 'x@example.com', 10000, 'pending', 'approved', now())`,
+        [eventId],
+      );
     });
     await held;
     let done = false;
-    const pending = buy(eventId).then((r) => ((done = true), r));
+    const waiting = buy(eventId).then((r) => ((done = true), r));
     await new Promise((r) => setTimeout(r, 150));
     expect(done).toBe(false);
 
     release();
     await holder;
-    expect((await pending).ok).toBe(true);
+    expect(await waiting).toEqual({ ok: false, error: 'sold_out' });
+    expect(await ticketCount()).toBe(1);
+  });
+
+  it('colisão de código: a primeira tentativa colide com um ingresso existente e a segunda passa', async () => {
+    const eventId = await publishedEvent(5);
+    await pool.query(
+      `INSERT INTO tickets (id, code, event_id, buyer_email, price_cents, status, gateway_outcome, gateway_due_at)
+       VALUES ('tkt_existente', 'COLIDE01', $1, 'x@example.com', 10000, 'declined', 'declined', now())`,
+      [eventId],
+    );
+    const codes = ['COLIDE01', 'NOVOCOD2'];
+    let calls = 0;
+
+    const res = await purchase(
+      pool,
+      { eventId, buyerUserId: buyer, buyerEmail: 'a@b.co', cardNumber: GOOD },
+      { ...deps, generateCode: () => codes[calls++]! },
+    );
+
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.code).toBe('NOVOCOD2');
+    expect(calls).toBe(2);
+    expect(await ticketCount()).toBe(2);
   });
 });
 
