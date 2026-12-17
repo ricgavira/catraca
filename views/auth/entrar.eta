@@ -1,0 +1,10 @@
+<% layout('/layout') %>
+<h1>Entrar</h1>
+<% if (it.error) { %>
+<p role="alert"><%= it.error %></p>
+<% } %>
+<form method="post" action="/entrar">
+  <p><label>E-mail <input type="email" name="email" value="<%= it.email ?? '' %>" required></label></p>
+  <p><label>Senha <input type="password" name="password" required></label></p>
+  <button type="submit">Entrar</button>
+</form>

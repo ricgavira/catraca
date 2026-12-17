@@ -1,0 +1,11 @@
+<% layout('/layout') %>
+<h1>Criar conta</h1>
+<% if (it.error) { %>
+<p role="alert"><%= it.error %></p>
+<% } %>
+<form method="post" action="/cadastro">
+  <p><label>Nome <input name="name" value="<%= it.name ?? '' %>" required></label></p>
+  <p><label>E-mail <input type="email" name="email" value="<%= it.email ?? '' %>" required></label></p>
+  <p><label>Senha <input type="password" name="password" required></label></p>
+  <button type="submit">Criar conta</button>
+</form>
