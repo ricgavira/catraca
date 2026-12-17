@@ -14,6 +14,8 @@ export type CheckInMessage = (typeof CHECKIN_MESSAGES)[keyof typeof CHECKIN_MESS
 /** Código como o ingresso o guarda: sem espaços nas pontas e em maiúsculas. */
 export const normalizeCode = (code: string): string => code.trim().toUpperCase();
 
+const MAX_CODE_LENGTH = 64;
+
 interface TicketState {
   id: string;
   status: string;
@@ -32,6 +34,11 @@ export async function checkIn(
   code: string,
   now: Date,
 ): Promise<CheckInMessage> {
+  const normalized = normalizeCode(code);
+  // Antes do banco: o Postgres recusa o byte NUL e não há código tão longo.
+  if (normalized === '' || normalized.length > MAX_CODE_LENGTH || normalized.includes('\0')) {
+    return CHECKIN_MESSAGES.invalid;
+  }
   const event = await getOwnedEvent(pool, organizerId, eventId);
   if (!event) return CHECKIN_MESSAGES.invalid;
 
@@ -39,7 +46,7 @@ export async function checkIn(
     (
       await pool.query<TicketState>(
         'SELECT id, status, checked_in_at FROM tickets WHERE code = $1 AND event_id = $2',
-        [normalizeCode(code), eventId],
+        [normalized, eventId],
       )
     ).rows[0];
 

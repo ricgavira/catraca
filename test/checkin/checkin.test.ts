@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { checkIn } from '../../src/checkin/service.js';
 import { seed } from '../../src/db/seed.js';
 import { testApp, testPool } from '../helpers.js';
@@ -81,6 +81,9 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   app = testApp(pool, { now: () => NOW });
+});
+afterEach(async () => {
+  await app.close();
 });
 afterAll(async () => {
   await pool.end();
@@ -174,6 +177,28 @@ describe('código digitado (F05-AC3)', () => {
   it('vazio é inválido', async () => {
     const ev = await mkEvent(orgAId);
     expect((await post(orgA, ev, '   ')).body).toContain(MSG.invalid);
+    expect(await checkIn(pool, orgAId, ev, '   ', NOW)).toBe(MSG.invalid);
+  });
+
+  it('byte NUL, texto muito longo e espaço interno são inválidos, sem erro 500', async () => {
+    const ev = await mkEvent(orgAId);
+    await mkTicket(ev);
+    const bad = ['\0', 'AB12CD01\0', 'A'.repeat(65), 'A'.repeat(100000), 'AB 12'];
+    for (const code of bad) {
+      const res = await post(orgA, ev, code);
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain(MSG.invalid);
+      expect(await checkIn(pool, orgAId, ev, code, NOW)).toBe(MSG.invalid);
+    }
+    const nul = await app.inject({
+      method: 'POST',
+      url: `/organizador/eventos/${ev}/checkin`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      cookies: { session: orgA },
+      payload: 'code=%00',
+    });
+    expect(nul.statusCode).toBe(200);
+    expect(nul.body).toContain(MSG.invalid);
   });
 });
 
