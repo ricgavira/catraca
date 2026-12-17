@@ -32,8 +32,8 @@
     },
     {
       "id": "F07",
-      "status": "pending",
-      "latestReport": null
+      "status": "concluida",
+      "latestReport": "docs/features/F07-painel/evaluations/2026-12-16-2256.md"
     }
   ]
 }
