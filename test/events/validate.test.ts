@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBRL, formatDateTime, toInputValue } from '../../src/events/format.js';
+import { escapeHtml, formatBRL, formatDateTime, toInputValue } from '../../src/events/format.js';
 import { parseEventForm } from '../../src/events/validate.js';
 
 const NOW = new Date('2026-12-16T12:00:00-03:00');
@@ -93,6 +93,12 @@ describe('formatação', () => {
     expect(formatBRL(5)).toBe('R$ 0,05');
     expect(formatBRL(123456)).toBe('R$ 1.234,56');
     expect(formatBRL(100000000)).toBe('R$ 1.000.000,00');
+  });
+
+  it('escapeHtml escapa os cinco caracteres perigosos', () => {
+    expect(escapeHtml(`<a href="x">Tom & 'Jerry'</a>`)).toBe(
+      '&lt;a href=&quot;x&quot;&gt;Tom &amp; &#39;Jerry&#39;&lt;/a&gt;',
+    );
   });
 
   it('datas saem no fuso de São Paulo', () => {

@@ -26,6 +26,16 @@ export function toInputValue(date: Date): string {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 
+/** Escapa texto para HTML (`& < > " '`), para as seções da página de gestão. */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /** Centavos como `R$ 1.234,56` (espaço comum, vírgula decimal, ponto no milhar). */
 export function formatBRL(cents: number): string {
   const reais = String(Math.trunc(cents / 100)).replace(/\B(?=(\d{3})+$)/g, '.');

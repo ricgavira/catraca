@@ -1,0 +1,4 @@
+<% layout('/layout') %>
+<h1>Novo evento</h1>
+<%~ include('/eventos/_form', { action: '/organizador/eventos/novo', submitLabel: 'Criar evento', values: it.values, errors: it.errors }) %>
+<p><a href="/organizador">Voltar</a></p>

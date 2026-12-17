@@ -29,6 +29,35 @@ exigem `DATABASE_URL` apontando para um banco terminado em `_test` (o esquema é
 - Ciclo por feature: spec, plano e contrato, implementação, gates, avaliação por outro agente.
   Relatórios commitados nunca são editados. O enunciado em PDF não é commitado.
 
+## Página de gestão do evento: seções das features (F05, F06, F07)
+`/organizador/eventos/:id` é da F02. As features seguintes **não editam arquivo da F02**: cada
+uma registra a própria seção, no próprio plugin (`src/<feature>/routes.ts`):
+
+```ts
+app.manageSections.register({
+  id: 'checkin',            // único; vira <section data-section="checkin">
+  order: 100,               // crescente; reservados: check-in 100, cancelamento 200, painel 300
+  async render({ event, organizer, req }) {   // ctx: EventRow, User do organizador, FastifyRequest
+    return `<h2>Check-in</h2><p>${escapeHtml(event.name)}</p>`;   // string de HTML
+  },
+});
+```
+- `app.manageSections` é decorado na raiz em `buildApp`, antes dos plugins. Tipos em
+  `src/events/sections.ts` (`ManageSection`, `ManageContext`). `id` repetido lança erro.
+- A página renderiza as seções em ordem, **depois** de confirmar que o evento é do organizador
+  logado (404 antes de qualquer `render`; visitante e participante nem chegam lá).
+- O HTML devolvido é **confiável**: a página não o escapa de novo. Escape tudo que vier de
+  usuário (nome do evento, código digitado, e-mail) com `escapeHtml` de `src/events/format.ts`;
+  nunca concatene texto cru.
+- Uma seção que lança erro derruba a página com 500 (não sai HTML pela metade).
+- As ações da feature são rotas próprias `POST /organizador/eventos/:id/<ação>` (`/checkin`,
+  `/cancelar`), com `preHandler: requireRole('organizer')` e `getOwnedEvent(pool, req.user!.id,
+  id)`: nulo é 404. Operações que contam ou mudam vagas usam `tx` e `lockEvent`.
+- Cancelamento (F06) só preenche `events.cancelled_at`: `updateEvent` e `publishEvent` já
+  recusam evento cancelado (409), e `availableSeats` já devolve 0.
+- Dinheiro na tela: `formatBRL(cents)` de `src/events/format.ts` (`R$ 350,00`, espaço comum);
+  datas: `formatDateTime`. Funções de vagas e posse: `src/events/service.ts`.
+
 ## Mapa dos artefatos
 | Artefato | Caminho |
 |---|---|
