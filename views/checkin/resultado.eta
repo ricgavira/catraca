@@ -1,0 +1,15 @@
+<% layout('/layout') %>
+<h1>Check-in: <%= it.event.name %></h1>
+<section data-section="checkin">
+  <form method="post" action="/organizador/eventos/<%= it.event.id %>/checkin">
+    <label>Código do ingresso <input name="code" required autocomplete="off"></label>
+    <button type="submit">Conferir</button>
+  </form>
+  <div data-checkin-result aria-live="polite">
+    <p data-checkin-status="<%= it.key %>"><strong><%= it.message %></strong></p>
+<% if (it.code) { %>
+    <p>Código conferido: <code><%= it.code %></code></p>
+<% } %>
+  </div>
+</section>
+<p><a href="/organizador/eventos/<%= it.event.id %>">Voltar à gestão do evento</a></p>
