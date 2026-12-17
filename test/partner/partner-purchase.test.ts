@@ -124,3 +124,37 @@ describe('POST /api/partner/events/:eventId/purchases: 404 e 409', () => {
     expect((await buy(ctx, full, GOOD)).statusCode).toBe(409);
   });
 });
+
+describe('POST /api/partner/events/:eventId/purchases: e-mail e corpo que quebrariam o banco', () => {
+  const emails: Array<[string, string]> = [
+    ['NUL', 'a\u0000@b.com'],
+    ['surrogate solto', 'a\ud800@b.com'],
+    ['255 caracteres', `${'a'.repeat(243)}@example.com`],
+  ];
+  for (const [name, buyerEmail] of emails) {
+    it(`e-mail com ${name} dá 422 em evento válido, sem 500`, async () => {
+      const id = await newEvent(ctx);
+      const res = await buy(ctx, id, { ...GOOD, buyerEmail });
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toEqual(INVALID);
+      expect(await ticketCount(ctx)).toBe(0);
+    });
+  }
+
+  it('e-mail de 254 caracteres ainda é aceito', async () => {
+    const id = await newEvent(ctx);
+    const res = await buy(ctx, id, { ...GOOD, buyerEmail: `${'a'.repeat(242)}@example.com` });
+    expect(res.statusCode).toBe(202);
+  });
+
+  it('corpo acima do limite: 422 com chave, 401 sem chave', async () => {
+    const id = await newEvent(ctx);
+    const big = JSON.stringify({ ...GOOD, pad: 'x'.repeat(1_200_000) });
+    const ok = await buy(ctx, id, big);
+    expect(ok.statusCode).toBe(422);
+    expect(ok.json()).toEqual(INVALID);
+    const noKey = await buy(ctx, id, big, { 'content-type': 'application/json' });
+    expect(noKey.statusCode).toBe(401);
+    expect(noKey.json()).toEqual({ error: 'unauthorized' });
+  });
+});

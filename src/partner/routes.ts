@@ -18,6 +18,16 @@ const safeId = (id: string) => id.replaceAll('\0', '�');
 /** `application/json` e variantes `+json`, com ou sem parâmetros (charset). */
 const JSON_TYPE = /^application\/(?:[\w.-]+\+)?json\s*(?:;|$)/i;
 
+/** Sem surrogate solto (o `isWellFormed` do ES2024 ainda não está nos tipos do projeto). */
+function wellFormed(text: string): boolean {
+  try {
+    encodeURIComponent(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const invalid = (reply: FastifyReply) => reply.code(422).send({ error: 'invalid_request' });
 
 /** `2030-01-15T20:00:00-03:00`: o instante no fuso de São Paulo (sem horário de verão desde 2019). */
@@ -37,6 +47,15 @@ interface TicketRow {
  */
 export const partnerRoutes: FastifyPluginAsync = async (app) => {
   const { pool, now, random, delayScale, partnerKey } = app.deps;
+
+  // Falha inesperada: 500 sem mensagem nem stack (vão para o log). Erro 4xx do Fastify, como corpo
+  // grande demais (413), é pedido inválido. A chave já foi conferida em onRequest.
+  app.setErrorHandler((err, req, reply) => {
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) return invalid(reply);
+    req.log.error({ err }, 'erro inesperado na API de parceiros');
+    return reply.code(500).send({ error: 'internal_error' });
+  });
 
   // A chave vem antes de tudo, inclusive do corpo: roda em onRequest.
   app.addHook('onRequest', async (req, reply) => {
@@ -71,6 +90,10 @@ export const partnerRoutes: FastifyPluginAsync = async (app) => {
     }
     const { buyerEmail, cardNumber } = (body ?? {}) as Record<string, unknown>;
     if (typeof buyerEmail !== 'string' || typeof cardNumber !== 'string') return invalid(reply);
+    // O Postgres recusa NUL e texto mal formado (surrogate solto): seria 500.
+    if (buyerEmail.length > 254 || buyerEmail.includes('\0') || !wellFormed(buyerEmail)) {
+      return invalid(reply);
+    }
 
     const result = await purchase(
       pool,

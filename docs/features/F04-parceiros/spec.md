@@ -37,6 +37,14 @@ Corpo da compra: `{ "buyerEmail": "...", "cardNumber": "..." }`.
   `status` é o do banco (`pending`, `confirmed`, `declined`, `cancelled`, `refunded`). Id
   desconhecido: 404 `{"error":"ticket_not_found"}`.
 
+## Erros inesperados e corpo
+
+- `buyerEmail` com NUL, texto mal formado (surrogate solto) ou mais de 254 caracteres: 422
+  `invalid_request`, antes de `purchase`.
+- O plugin tem `setErrorHandler` próprio: falha inesperada é 500 `{"error":"internal_error"}`
+  (sem mensagem nem stack; o detalhe vai para o log); erro 4xx do Fastify, como corpo acima do
+  limite (413), é 422 `invalid_request`. A chave (401) continua vindo primeiro.
+
 ## Limites conhecidos
 
 - Só o corpo com `Content-Type: application/json` (e variantes `+json`) é lido; outro tipo ou
