@@ -1,0 +1,29 @@
+# Ambiente descartável dos gates. O nome do projeto vem de scripts/gates.sh.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: catraca
+      POSTGRES_PASSWORD: catraca
+      POSTGRES_DB: catraca_test
+      TZ: America/Sao_Paulo
+      PGTZ: America/Sao_Paulo
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "catraca", "-d", "catraca_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  gates:
+    build:
+      context: .
+      target: dev
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://catraca:catraca@db:5432/catraca_test
+      TZ: America/Sao_Paulo
+    command: ["npm", "run", "gates"]

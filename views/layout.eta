@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catraca</title>
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/">Vitrine</a>
+<% if (!it.user) { %>
+      <a href="/entrar">Entrar</a>
+      <a href="/cadastro">Criar conta</a>
+<% } else { %>
+<% if (it.user.role === 'organizer') { %>
+      <a href="/organizador">Área do organizador</a>
+<% } else { %>
+      <a href="/meus-ingressos">Meus ingressos</a>
+<% } %>
+      <span><%= it.user.name %></span>
+      <form method="post" action="/sair" style="display:inline">
+        <button type="submit">Sair</button>
+      </form>
+<% } %>
+    </nav>
+  </header>
+  <main>
+<%~ it.body %>
+  </main>
+</body>
+</html>
