@@ -1,0 +1,39 @@
+{
+  "features": [
+    {
+      "id": "F01",
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F02",
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F03",
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F04",
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F05",
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F06",
+      "status": "pending",
+      "latestReport": null
+    },
+    {
+      "id": "F07",
+      "status": "pending",
+      "latestReport": null
+    }
+  ]
+}
