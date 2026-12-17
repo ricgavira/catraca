@@ -9,6 +9,7 @@
   <p><%= e.startsAt %> · <%= e.venue %></p>
   <p><%= e.price %></p>
   <p><%= e.seats %></p>
+<%~ include('/ingressos/_comprar', { id: e.id, available: e.availableSeats, role: it.user ? it.user.role : null }) %>
 </article>
 <% } %>
 <% } %>

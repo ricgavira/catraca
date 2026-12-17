@@ -1,0 +1,6 @@
+<% if (it.role !== 'organizer' && it.available > 0) { %>
+<form method="post" action="/eventos/<%= it.id %>/comprar">
+  <label>Número do cartão <input name="card" inputmode="numeric" autocomplete="off" required></label>
+  <button type="submit">Comprar</button>
+</form>
+<% } %>
