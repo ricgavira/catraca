@@ -17,18 +17,18 @@
     },
     {
       "id": "F04",
-      "status": "pending",
-      "latestReport": null
+      "status": "concluida",
+      "latestReport": "docs/features/F04-parceiros/evaluations/2026-12-16-2235.md"
     },
     {
       "id": "F05",
-      "status": "pending",
-      "latestReport": null
+      "status": "concluida",
+      "latestReport": "docs/features/F05-checkin/evaluations/2026-12-16-2221.md"
     },
     {
       "id": "F06",
-      "status": "pending",
-      "latestReport": null
+      "status": "concluida",
+      "latestReport": "docs/features/F06-cancelamento/evaluations/2026-12-16-2234.md"
     },
     {
       "id": "F07",
