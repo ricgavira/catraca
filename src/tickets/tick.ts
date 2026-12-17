@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
+import { settleDueTickets } from './gateway.js';
 
-/**
- * Processador do gateway: `server.ts` chama a cada 500 ms.
- * F03: resolver aqui os ingressos pendentes vencidos (`settleDueTickets`).
- */
-export async function gatewayTick(_pool: Pool, _now: Date): Promise<void> {}
+/** Processador do gateway: `server.ts` chama a cada 500 ms. */
+export async function gatewayTick(pool: Pool, now: Date): Promise<void> {
+  await settleDueTickets(pool, now);
+}
