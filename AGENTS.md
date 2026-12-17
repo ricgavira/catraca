@@ -8,6 +8,7 @@ MVP de venda de ingressos: Node 24, TypeScript, Fastify, Eta, PostgreSQL 16, Doc
 | `./scripts/up.sh` | sobe app e banco, migra, carrega a seed e espera ficar saudável (`http://localhost:3000`) |
 | `./scripts/down.sh` | derruba tudo que `up.sh` iniciou; mantém o volume do banco |
 | `./scripts/gates.sh` | tipos, lint e testes em containers descartáveis; não toca no ambiente no ar |
+| `./scripts/flow.sh` | Fluxo do avaliador (passos 2 a 16 do enunciado) contra uma pilha já no ar, só com `curl`; usa `WEB`, `API` e `KEY` (padrões: `http://localhost:3000` e a chave do README); leva de 2 a 3 minutos e pode rodar de novo no mesmo banco |
 
 Fora de container: `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`. Os testes de banco
 exigem `DATABASE_URL` apontando para um banco terminado em `_test` (o esquema é apagado).
@@ -66,8 +67,9 @@ app.manageSections.register({
 | Plano do projeto | `docs/superpowers/plans/2026-12-16-catraca.md` |
 | Spec, plano e contrato de cada feature | `docs/features/F0N-nome/{spec,plan,contract}.md` |
 | Relatórios de avaliação | `docs/features/F0N-nome/evaluations/` |
-| Arquivo de estado | `docs/state.json` |
-| Como rodar e credenciais | `README.md` |
+| Arquivo de estado (feature, status e caminho do relatório mais recente) | `docs/state.json` |
+| Como rodar, endereços, credenciais, PRs e decisões | `README.md` |
+| Fluxo do avaliador executável | `scripts/flow.sh` |
 | Código e testes | `src/`, `views/`, `test/` |
 | Harness | `scripts/`, `compose.yaml`, `compose.gates.yaml`, `Dockerfile` |
 
