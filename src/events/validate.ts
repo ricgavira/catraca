@@ -50,7 +50,7 @@ export function parseEventForm(body: unknown, now: Date): ParsedEvent {
 
   const price = PRICE.exec(formField(body, 'price').trim());
   const priceCents = price ? Number(price[1]) * 100 + Number((price[2] ?? '').padEnd(2, '0')) : 0;
-  if (priceCents < 1) errors.push('Preço precisa ser maior que zero, em reais (ex.: 100,00)');
+  if (priceCents < 1) errors.push('Preço precisa ser maior que zero, em reais; decimais com vírgula ou ponto, sem separador de milhar, até R$ 9.999.999,99 (ex.: 100,00)');
 
   if (errors.length > 0 || !startsAt) return { ok: false, errors };
   return { ok: true, value: { name, startsAt, venue, capacity, priceCents } };
