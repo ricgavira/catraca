@@ -1,0 +1,18 @@
+<% layout('/layout') %>
+<h1>Meus ingressos</h1>
+<% if (it.tickets.length === 0) { %>
+<p>Você ainda não comprou ingressos.</p>
+<% } else { %>
+<table>
+  <thead><tr><th>Evento</th><th>Status</th><th>Código</th></tr></thead>
+  <tbody>
+<% for (const t of it.tickets) { %>
+    <tr data-status="<%= t.status %>">
+      <td><%= t.eventName %></td>
+      <td><%= t.statusLabel %></td>
+      <td><code><%= t.code %></code></td>
+    </tr>
+<% } %>
+  </tbody>
+</table>
+<% } %>

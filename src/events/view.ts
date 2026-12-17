@@ -41,6 +41,7 @@ export function listItem(event: EventWithSeats) {
     startsAt: formatDateTime(event.starts_at),
     price: formatBRL(event.price_cents),
     seats: seatsLabel(event.availableSeats),
+    availableSeats: event.availableSeats,
     state: stateLabel(event),
   };
 }
